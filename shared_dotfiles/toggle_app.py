@@ -63,8 +63,9 @@ def _hypr_active_workspace() -> dict[str, Any]:
 
 
 def _workspace_arg(workspace: dict[str, Any]) -> str:
-    # named workspaces have negative ids, which a dispatcher reads as relative
-    return f"name:{workspace['name']}" if workspace["id"] < 0 else str(workspace["id"])
+    # only numbered workspaces carry an id; named ones are addressed by name
+    workspace_id = workspace.get("id")
+    return f"name:{workspace['name']}" if workspace_id is None else str(workspace_id)
 
 
 def _hypr_focus(address: str) -> None:
@@ -122,7 +123,7 @@ def _hypr_toggle(class_name: str, spawned: bool = False) -> None:
     scratchpad = f"toggle_{class_name}"
     active_workspace = _hypr_active_workspace()
 
-    elsewhere = client["workspace"]["id"] != active_workspace["id"]
+    elsewhere = client["workspace"]["address"] != active_workspace["address"]
     if elsewhere:
         # stashed in the scratchpad or sitting on another workspace: pull it here
         _hypr_move(address, _workspace_arg(active_workspace))
