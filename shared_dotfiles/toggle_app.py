@@ -55,11 +55,26 @@ def _hypr_clients(class_name: str) -> list[dict[str, Any]]:
     return matching
 
 
+def _hypr_focused_monitor() -> dict[str, Any]:
+    monitors = json.loads(_hyprctl("-j", "monitors"))
+    return next((m for m in monitors if m["focused"]), monitors[0])
+
+
 def _hypr_active_workspace() -> dict[str, Any]:
     """Workspace of the focused monitor, never a special one."""
-    monitors = json.loads(_hyprctl("-j", "monitors"))
-    focused = next((m for m in monitors if m["focused"]), monitors[0])
-    return focused["activeWorkspace"]
+    return _hypr_focused_monitor()["activeWorkspace"]
+
+
+def _hypr_claim_special(name: str) -> None:
+    """Move a special workspace to the focused monitor, so windows sent to it
+    vanish in place instead of sliding across to the monitor that owns it."""
+    monitor = _hypr_focused_monitor()["name"]
+    workspaces = json.loads(_hyprctl("-j", "workspaces"))
+    special = next((w for w in workspaces if w["name"] == f"special:{name}"), None)
+    if special is not None and special["monitor"] != monitor:
+        _dispatch(
+            f'hl.dsp.workspace.move({{workspace="special:{name}", monitor="{monitor}"}})'
+        )
 
 
 def _workspace_arg(workspace: dict[str, Any]) -> str:
@@ -83,16 +98,11 @@ def _hypr_close(address: str) -> None:
     _dispatch("hl.dsp.window.close()")
 
 
-def _hypr_move(address: str, workspace: str) -> None:
+def _hypr_move(address: str, workspace: str, follow: bool = True) -> None:
     _dispatch(
-        f'hl.dsp.window.move({{workspace="{workspace}", window="address:{address}"}})'
+        f'hl.dsp.window.move({{workspace="{workspace}", window="address:{address}",'
+        f" follow={str(follow).lower()}}})"
     )
-
-
-def _hypr_visible_special() -> str:
-    monitors = json.loads(_hyprctl("-j", "monitors"))
-    focused = next((m for m in monitors if m["focused"]), monitors[0])
-    return focused["specialWorkspace"]["name"]
 
 
 def _hypr_wait_for_clients(class_name: str) -> list[dict[str, Any]]:
@@ -133,10 +143,9 @@ def _hypr_toggle(class_name: str, spawned: bool = False) -> None:
     if elsewhere or spawned or client["focusHistoryID"] != 0:
         _hypr_focus(address)
     else:
-        _hypr_move(address, f"special:{scratchpad}")
-        # moving into a special workspace reveals it, so hide it again
-        if _hypr_visible_special() == f"special:{scratchpad}":
-            _dispatch(f'hl.dsp.workspace.toggle_special("{scratchpad}")')
+        _hypr_claim_special(scratchpad)
+        # following would reveal the scratchpad
+        _hypr_move(address, f"special:{scratchpad}", follow=False)
 
 
 def _bspwm_toggle(class_name: str) -> None:
