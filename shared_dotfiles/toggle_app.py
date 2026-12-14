@@ -133,7 +133,7 @@ def _hypr_toggle(class_name: str, spawned: bool = False) -> None:
     scratchpad = f"toggle_{class_name}"
     active_workspace = _hypr_active_workspace()
 
-    elsewhere = client["workspace"]["address"] != active_workspace["address"]
+    elsewhere = client["workspace"]["name"] != active_workspace["name"]
     if elsewhere:
         # stashed in the scratchpad or sitting on another workspace: pull it here
         _hypr_move(address, _workspace_arg(active_workspace))
