@@ -77,6 +77,11 @@ def _hypr_claim_special(name: str) -> None:
         )
 
 
+def _workspace_key(workspace: dict[str, Any]) -> str:
+    # newer Hyprland identifies workspaces by address, 0.56 only by name
+    return workspace.get("address") or workspace["name"]
+
+
 def _workspace_arg(workspace: dict[str, Any]) -> str:
     # only numbered workspaces carry an id; named ones are addressed by name
     workspace_id = workspace.get("id")
@@ -133,7 +138,7 @@ def _hypr_toggle(class_name: str, spawned: bool = False) -> None:
     scratchpad = f"toggle_{class_name}"
     active_workspace = _hypr_active_workspace()
 
-    elsewhere = client["workspace"]["address"] != active_workspace["address"]
+    elsewhere = _workspace_key(client["workspace"]) != _workspace_key(active_workspace)
     if elsewhere:
         # stashed in the scratchpad or sitting on another workspace: pull it here
         _hypr_move(address, _workspace_arg(active_workspace))
